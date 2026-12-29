@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PRINT KT - Kedai Print Online Kuala Terengganu</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial;margin:0;padding:10px;background:#0f1e2e;color:#fff;padding-bottom:30px}
+h1{text-align:center;font-size:22px;margin:8px}
+h3{margin:0 0 8px 0}
+button{padding:13px 10px;border:none;border-radius:12px;font-size:14px;font-weight:bold;cursor:pointer}
+input,select,textarea{padding:12px;border-radius:10px;border:none;font-size:15px;width:100%;background:#fff;color:#000;margin-bottom:8px}
+textarea{resize:vertical;min-height:70px}
+.card{background:#16213e;padding:14px;border-radius:14px;margin-top:10px;border:1px solid #333}
+.top{background:linear-gradient(135deg,#ffcc00,#ff9900);color:#000;padding:14px;border-radius:14px;text-align:center}
+.badge{background:#000;color:#ffcc00;padding:5px 12px;border-radius:20px;display:inline-block;font-size:12px;margin:3px}
+.opt{padding:14px;border-radius:12px;border:2px solid #333;background:#0f3460;cursor:pointer;text-align:center}
+.opt.active{border-color:#ffcc00;background:#2d1a00}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.orderCard{background:#0f3460;padding:12px;border-radius:12px;margin:8px 0;border-left:5px solid #ffcc00}
+.priceBox{background:#000;padding:14px;border-radius:12px;text-align:center}
+#loginScreen{position:fixed;inset:0;background:#0f1e2e;z-index:99;display:flex;flex-direction:column;justify-content:center;padding:20px;text-align:center;overflow-y:auto}
+body.loginMode{overflow:hidden;height:100vh}
+.tabBtn{flex:1;padding:13px}
+.fileBox{border:2px dashed #ffcc00;padding:16px;border-radius:12px;text-align:center;background:#0f1e2e}
+.hidden{display:none}
+.servisCard{background:#0f3460;padding:12px;border-radius:12px;margin:8px 0;border:2px solid #333}
+.servisCard.active{border-color:#00ff88;background:#1a3a2a}
+.checkRow{display:flex;align-items:center;gap:10px}
+.checkRow input[type=checkbox]{width:24px;height:24px;flex:0 0 24px;margin:0}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+<h1>🖨️ PRINT KT</h1>
+<p style="color:#ffcc00">Kedai Print Online - Kuala Terengganu</p>
+<p style="font-size:12px;color:#aaa">COD Hanya Bandar Kuala Terengganu Sahaja</p>
+<input id="namaInput" placeholder="Nama - Cth: Azmi" style="margin-bottom:10px">
+<input id="telInput" placeholder="No Telefon - Cth: 013-1234567" style="margin-bottom:10px">
+<input id="roomInput" placeholder="ID Kedai / Room - Cth: PRINTKT" style="margin-bottom:10px">
+<input id="passInput" type="password" placeholder="Password - Min 4 huruf" style="margin-bottom:10px">
+<button onclick="joinApp()" style="background:#ffcc00;color:#000;width:100%;padding:16px;font-size:18px">🚀 MASUK</button>
+<p style="font-size:12px;color:#aaa">Customer: Isi Nama + Telefon + ID Kedai.</p>
+<p id="loginError" style="color:#ff6666"></p>
+</div>
+
+<h1>🖨️ PRINT KT</h1>
+<div style="text-align:center;font-size:13px">Kedai: <b id="roomDisplay">-</b> | Customer: <b id="namaDisplay">-</b> | <button onclick="logoutApp()" style="background:#555;color:#fff;padding:4px 10px;font-size:11px">LOGOUT</button></div>
+
+<div style="display:flex;gap:8px;margin-top:10px">
+<button id="tabCustomer" class="tabBtn" onclick="showTab('customer')" style="background:#ffcc00;color:#000">🖨️ ORDER</button>
+<button id="tabAdmin" class="tabBtn" onclick="showTab('admin')" style="background:#ff00ff;color:#fff">📋 ORDER MASUK <span id="adminCount">0</span></button>
+<button id="tabSaya" class="tabBtn" onclick="showTab('saya')" style="background:#333;color:#fff">📦 ORDER SAYA</button>
+</div>
+
+<div id="viewCustomer">
+<div class="top">
+<div style="font-size:13px">HARGA PRINT A4 + SERVIS DOKUMEN</div>
+<div style="font-size:15px;font-weight:bold;margin-top:4px">⬛ Hitam RM0.20/muka | 🎨 Warna RM0.80/muka</div>
+<div style="font-size:13px;margin-top:4px">📜 Duti Setem | 💧 Bekalan Air RM17 | ❤️ Borang 14A Kasih Sayang</div>
+<div><span class="badge">📍 COD Hanya Bandar Kuala Terengganu Sahaja</span></div>
+<div style="font-size:12px;margin-top:6px">Caj COD: RM5 | PERCUMA COD kalau order RM30 ke atas</div>
+</div>
+
+<div class="card" style="border:2px solid #00ff88">
+<h3>⭐ SERVIS DOKUMEN - Pilih Kalau Nak</h3>
+<p style="font-size:11px;color:#aaa;margin:4px 0">Tick servis yang awak nak. Boleh order servis ni je, tak payah print pun boleh.</p>
+
+<div class="servisCard" id="cardDuti">
+<div class="checkRow">
+<input type="checkbox" id="checkDuti" onchange="kiraHarga()">
+<label for="checkDuti" style="flex:1"><b>📜 Duti Setem</b><br><small style="color:#aaa">Bayaran duti setem LHDN / dokumen perjanjian</small></label>
+</div>
+<div id="dutiDetail" class="hidden" style="margin-top:10px">
+<label style="font-size:13px">Berapa RM duti setem yang kena bayar?</label>
+<input type="number" id="dutiAmount" placeholder="Cth: 10 / 20 / 50" min="1" oninput="kiraHarga()">
+<label style="font-size:13px">Untuk dokumen apa?</label>
+<input id="dutiNota" placeholder="Cth: Perjanjian sewa rumah / Surat akuan">
+<label style="font-size:13px">Berapa salinan duti?</label>
+<input type="number" id="dutiQty" value="1" min="1" oninput="kiraHarga()">
+</div>
+</div>
+
+<div class="servisCard" id="cardAir">
+<div class="checkRow">
+<input type="checkbox" id="checkAir" onchange="kiraHarga()">
+<label for="checkAir" style="flex:1"><b>💧 Perjanjian Perkhidmatan Bekalan Air</b><br><small style="color:#aaa">Siap isi & print perjanjian bekalan air</small></label>
+<b style="color:#ffcc00">RM17</b>
+</div>
+<div id="airDetail" class="hidden" style="margin-top:10px">
+<label style="font-size:13px">Nama penuh dalam perjanjian:</label>
+<input id="airNama" placeholder="Nama penuh ikut IC">
+<label style="font-size:13px">No IC:</label>
+<input id="airIC" placeholder="Cth: 900101-11-1234">
+<label style="font-size:13px">Alamat premis bekalan air:</label>
+<textarea id="airAlamat" placeholder="Alamat rumah / premis yang nak pasang air"></textarea>
+<label style="font-size:13px">Berapa set perjanjian?</label>
+<input type="number" id="airQty" value="1" min="1" oninput="kiraHarga()">
+<div style="font-size:12px;color:#aaffff">Harga: RM17 x <span id="airQtyLabel">1</span> set = <b id="airTotalLabel">RM17.00</b></div>
+</div>
+</div>
+
+<div class="servisCard" id="card14A">
+<div class="checkRow">
+<input type="checkbox" id="check14A" onchange="kiraHarga()">
+<label for="check14A" style="flex:1"><b>❤️ LHDN Borang 14A - Tukar Hak Milik Kasih Sayang</b><br><small style="color:#aaa">Borang 14A pindah milik atas dasar kasih sayang (suami/isteri, ibu bapa/anak)</small></label>
+<b style="color:#ffcc00">RM50</b>
+</div>
+<div id="borangDetail" class="hidden" style="margin-top:10px">
+<label style="font-size:13px">Nama pemberi (yang bagi hak milik):</label>
+<input id="borangPemberi" placeholder="Nama penuh pemberi">
+<label style="font-size:13px">Nama penerima (yang terima):</label>
+<input id="borangPenerima" placeholder="Nama penuh penerima">
+<label style="font-size:13px">Hubungan kasih sayang:</label>
+<select id="borangHubungan">
+<option value="Suami / Isteri">Suami / Isteri</option>
+<option value="Ibu Bapa kepada Anak">Ibu Bapa kepada Anak</option>
+<option value="Anak kepada Ibu Bapa">Anak kepada Ibu Bapa</option>
+<option value="Datuk / Nenek kepada Cucu">Datuk / Nenek kepada Cucu</option>
+<option value="Lain-lain Kasih Sayang">Lain-lain Kasih Sayang</option>
+</select>
+<label style="font-size:13px">No Geran / Lot / Alamat harta:</label>
+<textarea id="borangHarta" placeholder="Cth: Geran Mukim 1234, Lot 567, Mukim Batu Buruk, Kuala Terengganu"></textarea>
+<label style="font-size:13px">Nilai harta / balasan (RM) - kalau ada:</label>
+<input type="number" id="borangNilai" placeholder="Cth: 100000 (kosongkan kalau kasih sayang tanpa balasan)">
+<label style="font-size:13px">Berapa set Borang 14A?</label>
+<input type="number" id="borangQty" value="1" min="1" oninput="kiraHarga()">
+<div style="font-size:12px;color:#ffddaa">Harga servis: RM50 x <span id="borangQtyLabel">1</span> set = <b id="borangTotalLabel">RM50.00</b><br><small>* Duti setem LHDN untuk Borang 14A dikira berasingan ikut nilai harta / kelulusan LHDN.</small></div>
+</div>
+</div>
+</div>
+
+<div class="card" style="border:2px solid #ffcc00">
+<h3>1️⃣ Pilih Jenis Print A4 (Kalau Nak Print)</h3>
+<div class="grid2">
+<div id="optHitam" class="opt active" onclick="pilihJenis('hitam')">⬛<br><b>A4 HITAM PUTIH</b><br>RM0.20 / muka</div>
+<div id="optWarna" class="opt" onclick="pilihJenis('warna')">🎨<br><b>A4 WARNA</b><br>RM0.80 / muka</div>
+</div>
+<div style="margin-top:10px">
+<label style="font-size:13px">Print Sebelah / Dua Muka?</label>
+<select id="sisiSelect" onchange="kiraHarga()">
+<option value="1">Sebelah Sahaja</option>
+<option value="2">Depan Belakang</option>
+</select>
+</div>
+</div>
+
+<div class="card" style="border:2px solid #00ccff">
+<h3>2️⃣ Upload File PDF (Kalau Nak Print)</h3>
+<div class="fileBox">
+<div style="font-size:40px">📄</div>
+<p style="font-size:13px;margin:6px 0">Tekan untuk pilih file PDF</p>
+<input type="file" id="fileInput" accept=".pdf,application/pdf" onchange="bacaPDF(this)" style="background:transparent;color:#fff">
+<div id="fileInfo" style="font-size:13px;color:#ffcc00;margin-top:6px">Belum pilih file</div>
+</div>
+<label style="font-size:13px">Atau isi manual muka surat:</label>
+<input type="number" id="mukaManual" placeholder="Berapa muka surat? Cth: 10" min="0" oninput="kiraHarga()">
+</div>
+
+<div class="card" style="border:2px solid #00c853">
+<h3>3️⃣ Berapa Salinan Print?</h3>
+<div style="display:flex;gap:8px;align-items:center">
+<button onclick="ubahSalinan(-1)" style="background:#555;color:#fff;flex:0 0 50px;font-size:20px">-</button>
+<input id="salinanInput" type="number" value="1" min="1" max="500" style="text-align:center;font-size:20px;font-weight:bold" oninput="kiraHarga()">
+<button onclick="ubahSalinan(1)" style="background:#00c853;color:#fff;flex:0 0 50px;font-size:20px">+</button>
+</div>
+</div>
+
+<div class="card" style="border:2px solid #ff9900">
+<h3>4️⃣ Maklumat Hantar - COD</h3>
+<label style="font-size:13px">📱 No Telefon</label>
+<input id="telOrder" placeholder="Cth: 013-1234567">
+<label style="font-size:13px">📍 Kawasan - COD Hanya Bandar Kuala Terengganu Sahaja</label>
+<select id="kawasanSelect" onchange="checkKawasan()">
+<option value="">-- Pilih Kawasan --</option>
+<option value="Batu Buruk">Batu Buruk - COD RM5</option>
+<option value="Pasar Payang">Pasar Payang - COD RM5</option>
+<option value="Seberang Takir">Seberang Takir - COD RM5</option>
+<option value="Chendering">Chendering - COD RM5</option>
+<option value="Gong Badak">Gong Badak - COD RM5</option>
+<option value="Manir">Manir - COD RM5</option>
+<option value="Pulau Duyong">Pulau Duyong - COD RM5</option>
+<option value="Kuala Ibai">Kuala Ibai - COD RM5</option>
+<option value="Teluk Ketapang">Teluk Ketapang - COD RM5</option>
+<option value="Batu Rakit">Batu Rakit - COD RM5</option>
+<option value="PICKUP">🏪 Pick-Up Kat Kedai Sendiri - PERCUMA</option>
+<option value="LUAR">❌ Luar Bandar Kuala Terengganu</option>
+</select>
+<div id="luarWarning" class="hidden" style="background:#ff4444;padding:10px;border-radius:10px;font-size:13px">❌ Maaf! COD hanya Bandar Kuala Terengganu sahaja. Sila pilih Pick-Up kat kedai.</div>
+<label style="font-size:13px">🏠 Alamat Penuh Untuk Hantar</label>
+<textarea id="alamatInput" placeholder="No rumah, jalan, taman, poskod..."></textarea>
+<label style="font-size:13px">📝 Nota Untuk Kedai</label>
+<input id="notaInput" placeholder="Cth: Print cepat, stapler sekali.">
+<label style="font-size:13px">💰 Cara Bayar</label>
+<select id="bayarSelect">
+<option value="COD - Bayar Masa Hantar">💵 COD - Bayar Masa Hantar</option>
+<option value="Transfer - Bank / QR">🏦 Transfer - Bank / QR</option>
+</select>
+</div>
+
+<div class="card priceBox">
+<h3 style="color:#ffcc00">🧾 Ringkasan Order</h3>
+<div style="font-size:14px;line-height:1.9;text-align:left">
+<div style="display:flex;justify-content:space-between"><span>Print A4:</span><b id="sumPrint">RM0.00</b></div>
+<div style="display:flex;justify-content:space-between"><span>📜 Duti Setem:</span><b id="sumDuti">RM0.00</b></div>
+<div style="display:flex;justify-content:space-between"><span>💧 Bekalan Air RM17:</span><b id="sumAir">RM0.00</b></div>
+<div style="display:flex;justify-content:space-between"><span>❤️ Borang 14A Kasih Sayang:</span><b id="sum14A">RM0.00</b></div>
+<div style="display:flex;justify-content:space-between"><span>Caj COD:</span><b id="sumCod">RM5.00</b></div>
+<div style="display:flex;justify-content:space-between;border-top:1px solid #555;padding-top:6px;font-size:18px"><span>TOTAL:</span><b id="sumTotal" style="color:#ffcc00">RM0.00</b></div>
+</div>
+<div id="sumDetail" style="font-size:12px;color:#aaa;text-align:left;margin-top:6px"></div>
+<button onclick="hantarOrder()" style="background:#00c853;color:#fff;width:100%;padding:16px;font-size:18px;margin-top:10px">✅ HANTAR ORDER</button>
+<p style="font-size:11px;color:#aaa">COD hanya Bandar Kuala Terengganu sahaja.</p>
+</div>
+</div>
+
+<div id="viewSaya" class="hidden">
+<div class="card"><h3>📦 Order Saya</h3><div id="myOrdersList"><p style="color:#888">Belum ada order.</p></div></div>
+</div>
+
+<div id="viewAdmin" class="hidden">
+<div class="card" style="border:2px solid #ff00ff">
+<h3>📋 Semua Order Masuk - Kedai Sahaja</h3>
+<div id="adminList"><p style="color:#888">Tiada order lagi.</p></div>
+</div>
+</div>
+
+<div style="text-align:center;padding:20px 10px;color:#888;font-size:12px">
+<div style="font-size:16px;color:#ffcc00;font-weight:bold">🖨️ PRINT KT</div>
+<div>💡 Idea Oleh <b style="color:#fff">Rabani Amran</b> & <b style="color:#fff">Meta AI</b></div>
+<div>© 2026 Rabani Amran | COD Hanya Bandar Kuala Terengganu Sahaja</div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAdR5N4UzbYiayC8bYe2kH_kI2lDMyeTDw",
+  authDomain: "xprint-kt.firebaseapp.com",
+  databaseURL: "https://xprint-kt-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "xprint-kt",
+  storageBucket: "xprint-kt.firebasestorage.app",
+  messagingSenderId: "242617656465",
+  appId: "1:242617656465:web:e90a4a3a3191a129dc4b30",
+  measurementId: "G-0TRR1T0Q1P"
+};
+let jenisPrint='hitam';
+let hargaHitam=0.20, hargaWarna=0.80, hargaAir=17, harga14A=50;
+let mukaPDF=0, fileName='', fileData='', fileSize=0;
+let myName='',myTel='',myRoom='',myPass='',myId='',db=null, isAdmin=false;
+let allOrders=[];
+function pilihJenis(j){
+  jenisPrint=j;
+  document.getElementById('optHitam').classList.toggle('active', j=='hitam');
+  document.getElementById('optWarna').classList.toggle('active', j=='warna');
+  kiraHarga();
+}
+function ubahSalinan(d){
+  let el=document.getElementById('salinanInput');
+  let v=parseInt(el.value||1)+d;
+  if(v<1)v=1; if(v>500)v=500;
+  el.value=v; kiraHarga();
+}
+function checkKawasan(){
+  let k=document.getElementById('kawasanSelect').value;
+  let w=document.getElementById('luarWarning');
+  if(k=='LUAR') w.classList.remove('hidden'); else w.classList.add('hidden');
+  kiraHarga();
+}
+async function bacaPDF(input){
+  let file=input.files[0];
+  if(!file)return;
+  fileName=file.name; fileSize=file.size;
+  document.getElementById('fileInfo').innerText='⏳ Tengah baca PDF... '+file.name;
+  try{
+    let buf=await file.arrayBuffer();
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    let pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+    mukaPDF=pdf.numPages;
+    document.getElementById('fileInfo').innerHTML='✅ '+file.name+'<br>📄 '+mukaPDF+' muka surat';
+    document.getElementById('mukaManual').value=mukaPDF;
+    let reader=new FileReader();
+    reader.onload=function(e){fileData=e.target.result;};
+    reader.readAsDataURL(file);
+  }catch(e){
+    document.getElementById('fileInfo').innerText='⚠️ Isi muka surat manual.';
+  }
+  kiraHarga();
+}
+function kiraHarga(){
+  let manual=parseInt(document.getElementById('mukaManual').value||0);
+  let muka=manual>0?manual:mukaPDF;
+  let salinan=parseInt(document.getElementById('salinanInput').value||1);
+  let hargaPerMuka=jenisPrint=='hitam'?hargaHitam:hargaWarna;
+  let totalMuka=muka*salinan;
+  let hargaPrint=totalMuka*hargaPerMuka;
+
+  let adaDuti=document.getElementById('checkDuti').checked;
+  let adaAir=document.getElementById('checkAir').checked;
+  let ada14A=document.getElementById('check14A').checked;
+
+  document.getElementById('dutiDetail').classList.toggle('hidden', !adaDuti);
+  document.getElementById('airDetail').classList.toggle('hidden', !adaAir);
+  document.getElementById('borangDetail').classList.toggle('hidden', !ada14A);
+  document.getElementById('cardDuti').classList.toggle('active', adaDuti);
+  document.getElementById('cardAir').classList.toggle('active', adaAir);
+  document.getElementById('card14A').classList.toggle('active', ada14A);
+
+  let dutiAmount=parseFloat(document.getElementById('dutiAmount').value||0);
+  let dutiQty=parseInt(document.getElementById('dutiQty').value||1);
+  let totalDuti=adaDuti ? dutiAmount*dutiQty : 0;
+
+  let airQty=parseInt(document.getElementById('airQty').value||1);
+  let totalAir=adaAir ? hargaAir*airQty : 0;
+  document.getElementById('airQtyLabel').innerText=airQty;
+  document.getElementById('airTotalLabel').innerText='RM'+totalAir.toFixed(2);
+
+  let borangQty=parseInt(document.getElementById('borangQty').value||1);
+  let total14A=ada14A ? harga14A*borangQty : 0;
+  document.getElementById('borangQtyLabel').innerText=borangQty;
+  document.getElementById('borangTotalLabel').innerText='RM'+total14A.toFixed(2);
+
+  let subtotal=hargaPrint+totalDuti+totalAir+total14A;
+  let cod=5;
+  let kawEl=document.getElementById('kawasanSelect');
+  if(subtotal>=30) cod=0;
+  if(kawEl && (kawEl.value=='LUAR' || kawEl.value=='PICKUP')) cod=0;
+  if(subtotal==0) cod=0;
+  let total=subtotal+cod;
+
+  document.getElementById('sumPrint').innerText='RM'+hargaPrint.toFixed(2)+(muka>0?' ('+muka+' muka x '+salinan+')':'');
+  document.getElementById('sumDuti').innerText='RM'+totalDuti.toFixed(2);
+  document.getElementById('sumAir').innerText='RM'+totalAir.toFixed(2);
+  document.getElementById('sum14A').innerText='RM'+total14A.toFixed(2);
+  document.getElementById('sumCod').innerText=cod==0?'PERCUMA':'RM'+cod.toFixed(2);
+  document.getElementById('sumTotal').innerText='RM'+total.toFixed(2);
+
+  let detail=[];
+  if(muka>0) detail.push((jenisPrint=='hitam'?'A4 Hitam':'A4 Warna')+' '+muka+' muka x '+salinan+' salinan');
+  if(adaDuti) detail.push('Duti Setem RM'+dutiAmount+' x '+dutiQty);
+  if(adaAir) detail.push('Perjanjian Bekalan Air RM17 x '+airQty+' set');
+  if(ada14A) detail.push('Borang 14A Kasih Sayang RM50 x '+borangQty+' set');
+  document.getElementById('sumDetail').innerText=detail.length?detail.join(' | '):'Pilih print atau servis dokumen di atas.';
+
+  return {muka:muka,salinan:salinan,totalMuka:totalMuka,hargaPrint:hargaPrint,totalDuti:totalDuti,totalAir:totalAir,total14A:total14A,subtotal:subtotal,cod:cod,total:total,adaDuti:adaDuti,adaAir:adaAir,ada14A:ada14A};
+}
+function joinApp(){
+  myName=document.getElementById('namaInput').value.trim();
+  myTel=document.getElementById('telInput').value.trim();
+  myRoom=document.getElementById('roomInput').value.trim().toUpperCase();
+  myPass=document.getElementById('passInput').value.trim();
+  if(!myName){document.getElementById('loginError').innerText='Isi nama dulu!';return;}
+  if(!myTel){document.getElementById('loginError').innerText='Isi no telefon dulu!';return;}
+  if(!myRoom){document.getElementById('loginError').innerText='Isi ID Kedai dulu!';return;}
+  if(!myPass || myPass.length<4){document.getElementById('loginError').innerText='Password min 4 huruf!';return;}
+  document.getElementById('loginError').innerText='Tengah check...';
+  try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);db=firebase.database();}catch(e){document.getElementById('loginError').innerText=e.message;return;}
+  myId=myName.toLowerCase().replace(/[^a-z0-9]/g,'')+'_'+myRoom.toLowerCase();
+  isAdmin=(myName.toUpperCase()=='ADMIN');
+  db.ref('print_rooms/'+myRoom+'/users/'+myId).once('value').then(function(snap){
+    let acc=snap.val();
+    if(acc && acc.pass && acc.pass!==myPass){document.getElementById('loginError').innerText='Password salah!';return;}
+    if(!acc && !confirm('Akaun baru untuk '+myName+'? Password: '+myPass)) return;
+    db.ref('print_rooms/'+myRoom+'/users/'+myId).set({nama:myName,tel:myTel,pass:myPass,lastLogin:Date.now()});
+    masukApp();
+  }).catch(function(e){document.getElementById('loginError').innerText='Error: '+e.message;});
+}
+function masukApp(){
+  document.getElementById('loginScreen').style.display='none';
+  document.body.classList.remove('loginMode');
+  document.getElementById('roomDisplay').innerText=myRoom;
+  document.getElementById('namaDisplay').innerText=myName+(isAdmin?' (ADMIN KEDAI)':'');
+  document.getElementById('telOrder').value=myTel;
+  if(!isAdmin) document.getElementById('tabAdmin').style.display='none';
+  else document.getElementById('tabAdmin').style.display='block';
+  if(isAdmin){
+    db.ref('print_rooms/'+myRoom+'/orders').on('value',function(snap){
+      let data=snap.val()||{};
+      allOrders=Object.values(data).sort(function(a,b){return b.createdAt-a.createdAt;});
+      document.getElementById('adminCount').innerText=allOrders.filter(function(o){return o.status=='BARU';}).length;
+      renderAdmin();renderSaya();
+    });
+  }else{
+    db.ref('print_rooms/'+myRoom+'/orders').orderByChild('nama').equalTo(myName).on('value',function(snap){
+      let data=snap.val()||{};
+      allOrders=Object.values(data).sort(function(a,b){return b.createdAt-a.createdAt;});
+      renderSaya();
+    });
+  }
+  if(isAdmin){showTab('admin');alert('Selamat datang ADMIN!');}else{showTab('customer');}
+  kiraHarga();
+}
+function showTab(t){
+  if(t=='admin' && !isAdmin){alert('❌ Ni untuk Admin Kedai sahaja!');return;}
+  document.getElementById('viewCustomer').classList.toggle('hidden', t!='customer');
+  document.getElementById('viewAdmin').classList.toggle('hidden', t!='admin');
+  document.getElementById('viewSaya').classList.toggle('hidden', t!='saya');
+  document.getElementById('tabCustomer').style.background=t=='customer'?'#ffcc00':'#333';
+  document.getElementById('tabCustomer').style.color=t=='customer'?'#000':'#fff';
+  if(isAdmin){document.getElementById('tabAdmin').style.background=t=='admin'?'#ff00ff':'#333';}
+  document.getElementById('tabSaya').style.background=t=='saya'?'#00c853':'#333';
+}
+function hantarOrder(){
+  let calc=kiraHarga();
+  let tel=document.getElementById('telOrder').value.trim();
+  let kawasan=document.getElementById('kawasanSelect').value;
+  let alamat=document.getElementById('alamatInput').value.trim();
+  let nota=document.getElementById('notaInput').value.trim();
+  let bayar=document.getElementById('bayarSelect').value;
+  let sisi=document.getElementById('sisiSelect').value=='2'?'Depan Belakang':'Sebelah Sahaja';
+  if(calc.subtotal<=0){alert('Pilih print atau servis dokumen dulu!\n\nTick Duti Setem / Bekalan Air / Borang 14A, atau upload PDF.');return;}
+  if(calc.adaDuti && parseFloat(document.getElementById('dutiAmount').value||0)<=0){alert('Isi berapa RM duti setem tu!');return;}
+  if(!tel){alert('Isi no telefon dulu!');return;}
+  if(!kawasan){alert('Pilih kawasan dulu!');return;}
+  if(kawasan=='LUAR'){alert('❌ COD hanya Bandar Kuala Terengganu sahaja. Pilih Pick-Up.');return;}
+  if(kawasan!='PICKUP' && !alamat){alert('Isi alamat penuh dulu!');return;}
+  if(!confirm('Confirm hantar order?\n\nTotal: RM'+calc.total.toFixed(2)+'\n'+document.getElementById('sumDetail').innerText)){return;}
+  let orderId='ORD'+Date.now();
+  let order={
+    id:orderId, nama:myName, tel:tel, kawasan:kawasan, alamat:alamat, nota:nota, bayar:bayar,
+    jenis:jenisPrint=='hitam'?'A4 Hitam Putih':'A4 Warna', sisi:sisi,
+    muka:calc.muka, salinan:calc.salinan, totalMuka:calc.totalMuka,
+    hargaPrint:calc.hargaPrint, cod:calc.cod, total:calc.total,
+    fileName:fileName||'Tiada file', fileData:fileData||'',
+    servis:{
+      dutiSetem: calc.adaDuti ? {amount:parseFloat(document.getElementById('dutiAmount').value||0), qty:parseInt(document.getElementById('dutiQty').value||1), nota:document.getElementById('dutiNota').value, total:calc.totalDuti} : null,
+      bekalanAir: calc.adaAir ? {nama:document.getElementById('airNama').value, ic:document.getElementById('airIC').value, alamat:document.getElementById('airAlamat').value, qty:parseInt(document.getElementById('airQty').value||1), harga:17, total:calc.totalAir} : null,
+      borang14A: calc.ada14A ? {pemberi:document.getElementById('borangPemberi').value, penerima:document.getElementById('borangPenerima').value, hubungan:document.getElementById('borangHubungan').value, harta:document.getElementById('borangHarta').value, nilai:document.getElementById('borangNilai').value, qty:parseInt(document.getElementById('borangQty').value||1), harga:50, total:calc.total14A} : null
+    },
+    status:'BARU', createdAt:Date.now(), createdAtText:new Date().toLocaleString('ms-MY')
+  };
+  db.ref('print_rooms/'+myRoom+'/orders/'+orderId).set(order).then(function(){
+    alert('✅ ORDER BERJAYA!\n\nOrder ID: '+orderId+'\nTotal: RM'+calc.total.toFixed(2));
+    showTab('saya');
+  }).catch(function(e){alert('Error: '+e.message);});
+}
+function servisText(o){
+  let t='';
+  if(o.servis){
+    if(o.servis.dutiSetem) t+='<div>📜 Duti Setem: RM'+o.servis.dutiSetem.amount+' x '+o.servis.dutiSetem.qty+' = RM'+o.servis.dutiSetem.total+' ('+(o.servis.dutiSetem.nota||'')+')</div>';
+    if(o.servis.bekalanAir) t+='<div>💧 Bekalan Air RM17 x '+o.servis.bekalanAir.qty+' = RM'+o.servis.bekalanAir.total+'<br><small>'+o.servis.bekalanAir.nama+' | '+o.servis.bekalanAir.ic+'<br>'+o.servis.bekalanAir.alamat+'</small></div>';
+    if(o.servis.borang14A) t+='<div>❤️ Borang 14A Kasih Sayang RM50 x '+o.servis.borang14A.qty+' = RM'+o.servis.borang14A.total+'<br><small>Pemberi: '+o.servis.borang14A.pemberi+' → Penerima: '+o.servis.borang14A.penerima+'<br>'+o.servis.borang14A.hubungan+'<br>'+o.servis.borang14A.harta+'</small></div>';
+  }
+  return t;
+}
+function renderSaya(){
+  let el=document.getElementById('myOrdersList');
+  let mine=allOrders.filter(function(o){return o.nama==myName;});
+  if(mine.length==0){el.innerHTML='<p style="color:#888">Belum ada order.</p>';return;}
+  let h='';
+  mine.forEach(function(o){
+    h+='<div class="orderCard"><div style="display:flex;justify-content:space-between"><b>'+o.id+'</b><b style="color:#ffcc00">'+o.status+'</b></div>'+(o.muka>0?'<div>'+o.jenis+' - '+o.muka+' muka x '+o.salinan+'</div>':'')+servisText(o)+'<div style="font-size:13px">📍 '+o.kawasan+'</div><div style="font-size:13px">💰 RM'+o.total.toFixed(2)+'</div></div>';
+  });
+  el.innerHTML=h;
+}
+function renderAdmin(){
+  if(!isAdmin) return;
+  let el=document.getElementById('adminList');
+  if(allOrders.length==0){el.innerHTML='<p style="color:#888">Tiada order lagi.</p>';return;}
+  let h='';
+  allOrders.forEach(function(o){
+    let warna=o.status=='BARU'?'#ffcc00':o.status=='SEDANG PRINT'?'#00ccff':o.status=='SIAP - NAK HANTAR'?'#ff9900':'#00c853';
+    let dl=o.fileData?'<a href="'+o.fileData+'" download="'+(o.fileName||'file.pdf')+'" style="display:block;background:#00ccff;color:#000;text-align:center;padding:10px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px">📥 DOWNLOAD PDF</a>':'';
+    h+='<div class="orderCard" style="border-left-color:'+warna+'"><div style="display:flex;justify-content:space-between"><b>'+o.id+'</b><b style="color:'+warna+'">'+o.status+'</b></div><div><b>👤 '+o.nama+'</b> | 📱 '+o.tel+'</div>'+(o.muka>0?'<div>'+o.jenis+' | '+o.muka+' x '+o.salinan+'</div>':'')+servisText(o)+'<div style="font-size:13px">📍 '+o.kawasan+' - '+o.alamat+'</div><div style="font-size:13px">💰 RM'+o.total.toFixed(2)+' | '+o.bayar+'</div>'+dl+'<div style="display:flex;gap:6px;margin-top:8px"><button onclick="tukarStatus(\''+o.id+'\',\'SEDANG PRINT\')" style="background:#00ccff;color:#000;flex:1">🖨️ PROSES</button><button onclick="tukarStatus(\''+o.id+'\',\'SIAP - NAK HANTAR\')" style="background:#ff9900;color:#000;flex:1">📦 SIAP</button><button onclick="tukarStatus(\''+o.id+'\',\'DAH HANTAR - SIAP\')" style="background:#00c853;color:#fff;flex:1">✅ HANTAR</button></div></div>';
+  });
+  el.innerHTML=h;
+}
+function tukarStatus(id,status){if(!isAdmin)return;db.ref('print_rooms/'+myRoom+'/orders/'+id+'/status').set(status);}
+function logoutApp(){location.reload();}
+document.body.classList.add('loginMode');
+kiraHarga();
+</script>
+</body>
+</html>
